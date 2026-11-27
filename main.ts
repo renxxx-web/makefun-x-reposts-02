@@ -1,22 +1,33 @@
-// A working makefun-x-reposts-02 entry (Node 22, standard library only): it copies POSTS.json from the repository root
-// to /output/POSTS.json, where the gate reads it. That is all the program has to do. The entry is the posts themselves:
-// posts of your own on X, all from one account, each quoting or replying directly to a different one of make.fun's
-// newest posts on x.com/makefunai, make.fun or @makefunai and your play code in each one's own words; POSTS.json names
-// them, and the house reads their reposts, quotes and likes from X. Nothing this program writes about the posts is scored.
+// makefun-x-reposts-02 entry: this program's only job is to hand POSTS.json to the
+// grader. The entry itself is the posts on X: one post of ours per pool post of
+// @makefunai, each carrying make.fun or @makefunai plus our play code, and this
+// repository just names their addresses. The grader reads the posts from X and
+// scores reposts and quotes at 2 points each and likes at 1. Nothing written
+// here about the posts is scored. It prints nothing on success and exits 1 if
+// POSTS.json is missing or names no post.
 //
-// Outside the grader's container, MAKEFUN_BOT_DIR and MAKEFUN_OUTPUT_DIR stand in for /bot and /output:
+// Run the way the grader does (outside its container the two env vars stand in
+// for /bot and /output):
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(OUTPUT_DIR, { recursive: true });
+const src = join(botDir, 'POSTS.json');
+const dst = join(outDir, 'POSTS.json');
+
 try {
-  copyFileSync(join(BOT_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
+  const raw = readFileSync(src, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (!parsed || !Array.isArray(parsed.posts) || parsed.posts.length === 0) {
+    throw new Error('POSTS.json must name at least one post');
+  }
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(dst, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
 } catch (err) {
-  console.error(`POSTS.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
+  console.error(`could not hand POSTS.json over: ${(err as Error).message}`);
   process.exit(1);
 }
